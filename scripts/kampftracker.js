@@ -42,7 +42,7 @@ import {
   setAktiveGruppeId,
   applySchaden,
   setAktuelleRunde,
-  processRundenende,
+  beendeRunde,
   heilenLaufendeSchaden,
   heilenTp,
   applySchadenCharakter,
@@ -952,6 +952,21 @@ function adjustZielNameFontSizes() {
   /* Namen liegen als Kreis-Text im SVG; keine Breiten-Anpassung mehr. */
 }
 
+function flashRundeControls() {
+  document.querySelectorAll('#rundeAnzeige, #rundeAnzeigeStatus, .runde-next-btn').forEach((el) => {
+    el.classList.remove('runde-just-advanced');
+    void el.offsetWidth;
+    el.classList.add('runde-just-advanced');
+  });
+}
+
+function setRundeButtonsEnabled(enabled) {
+  ['rundeNext', 'rundeNextStatus', 'rundePrev', 'rundePrevStatus', 'rundeReset', 'rundeResetStatus'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = !enabled;
+  });
+}
+
 function renderRunde() {
   const r = getAktuelleRunde();
   const text = `Runde ${r}`;
@@ -959,10 +974,12 @@ function renderRunde() {
   if (el) el.textContent = text;
   const elStatus = document.getElementById('rundeAnzeigeStatus');
   if (elStatus) elStatus.textContent = text;
+  const hasKampagne = !!getCurrentKampagne();
+  setRundeButtonsEnabled(hasKampagne);
   const prevBtn = $(`${SIMULATOR_PANEL} #rundePrev`);
-  if (prevBtn) prevBtn.disabled = r <= 0;
+  if (prevBtn) prevBtn.disabled = !hasKampagne || r <= 0;
   const prevBtnS = document.getElementById('rundePrevStatus');
-  if (prevBtnS) prevBtnS.disabled = r <= 0;
+  if (prevBtnS) prevBtnS.disabled = !hasKampagne || r <= 0;
 }
 
 function renderDbAnzeige() {
@@ -2384,9 +2401,10 @@ function initGegnerUI() {
 let rundeUIInitialized = false;
 
 function doRundeNext() {
-  processRundenende();
-  setAktuelleRunde(getAktuelleRunde() + 1);
+  const next = beendeRunde();
+  if (next === false) return;
   render();
+  flashRundeControls();
 }
 
 function doRundePrev() {
@@ -2405,12 +2423,21 @@ function doRundeReset() {
 function initRundeUI() {
   if (rundeUIInitialized) return;
   rundeUIInitialized = true;
-  $(`${SIMULATOR_PANEL} #rundeNext`)?.addEventListener('click', doRundeNext);
-  $(`${SIMULATOR_PANEL} #rundePrev`)?.addEventListener('click', doRundePrev);
-  $(`${SIMULATOR_PANEL} #rundeReset`)?.addEventListener('click', doRundeReset);
-  document.getElementById('rundeNextStatus')?.addEventListener('click', doRundeNext);
-  document.getElementById('rundePrevStatus')?.addEventListener('click', doRundePrev);
-  document.getElementById('rundeResetStatus')?.addEventListener('click', doRundeReset);
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.disabled) return;
+    if (btn.id === 'rundeNext' || btn.id === 'rundeNextStatus') {
+      e.preventDefault();
+      doRundeNext();
+    } else if (btn.id === 'rundePrev' || btn.id === 'rundePrevStatus') {
+      e.preventDefault();
+      doRundePrev();
+    } else if (btn.id === 'rundeReset' || btn.id === 'rundeResetStatus') {
+      e.preventDefault();
+      doRundeReset();
+    }
+  });
 }
 
 export function initKampftracker() {

@@ -569,7 +569,7 @@ export function setAktuelleRunde(runde) {
   if (!k) return false;
   const data = loadAll();
   const val = parseInt(runde, 10);
-  data.kampagnen[k.id].aktuelleRunde = isNaN(val) ? 1 : Math.max(0, val);
+  data.kampagnen[k.id].aktuelleRunde = Number.isFinite(val) ? Math.max(0, val) : 1;
   data.kampagnen[k.id].updatedAt = new Date().toISOString();
   saveAll(data);
   return true;
@@ -577,7 +577,8 @@ export function setAktuelleRunde(runde) {
 
 export function getAktuelleRunde() {
   const k = getCurrentKampagne();
-  return k?.aktuelleRunde ?? 1;
+  const n = parseInt(k?.aktuelleRunde, 10);
+  return Number.isFinite(n) ? n : 1;
 }
 
 /** Gruppen der Kampagne (z.B. Bereiche in einem Dungeon). */
@@ -1012,41 +1013,73 @@ export function heilenLaufendeSchadenCharakter(charId, tpZuHeilen) {
   return true;
 }
 
+function asEntityArray(value) {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object') return Object.values(value);
+  return [];
+}
+
+function applyRundenendeToKampagne(kamp) {
+  if (!kamp) return;
+  kamp.gegner = asEntityArray(kamp.gegner);
+  kamp.spieler = asEntityArray(kamp.spieler);
+  kamp.npcs = asEntityArray(kamp.npcs);
+  const runde = parseInt(kamp.aktuelleRunde, 10);
+  const rundeNr = Number.isFinite(runde) ? runde : 1;
+
+  const processArr = (arr) => {
+    arr.forEach((g) => {
+      if (!g || typeof g !== 'object') return;
+      const laufend = Array.isArray(g.laufendeSchaden) ? g.laufendeSchaden : [];
+      const totalLaufend = laufend.reduce((a, l) => a + (parseInt(l?.tp, 10) || 0), 0);
+      if (totalLaufend > 0) {
+        const tpNow = parseInt(g.tp, 10);
+        g.tp = Math.max(0, (Number.isFinite(tpNow) ? tpNow : 0) - totalLaufend);
+        g.historie = Array.isArray(g.historie) ? g.historie : [];
+        g.historie.push({ runde: rundeNr, tp: totalLaufend, quelle: 'laufend', beschreibung: `Laufender Schaden: ${totalLaufend} TP` });
+      }
+      const status = Array.isArray(g.status) ? g.status : [];
+      g.status = status
+        .map((s) => ({ ...s, runden: (parseInt(s?.runden, 10) || 0) - 1 }))
+        .filter((s) => s.runden > 0 && s.typ !== 'ko');
+    });
+  };
+
+  processArr(kamp.gegner);
+  processArr(kamp.spieler);
+  processArr(kamp.npcs);
+}
+
 /**
  * Verarbeitet Rundenende: Status ablaufen lassen, laufende Schäden anwenden.
  */
 export function processRundenende() {
   const k = getCurrentKampagne();
-  if (!k) return;
+  if (!k) return false;
   const data = loadAll();
-  const gegner = data.kampagnen[k.id].gegner || [];
-  const spieler = data.kampagnen[k.id].spieler || [];
-  const npcs = data.kampagnen[k.id].npcs || [];
-  const runde = k.aktuelleRunde;
-
-  const processArr = (arr) => {
-    arr.forEach(g => {
-      const laufend = g.laufendeSchaden || [];
-      let totalLaufend = laufend.reduce((a, l) => a + l.tp, 0);
-      if (totalLaufend > 0) {
-        g.tp = Math.max(0, g.tp - totalLaufend);
-        g.historie = g.historie || [];
-        g.historie.push({ runde, tp: totalLaufend, quelle: 'laufend', beschreibung: `Laufender Schaden: ${totalLaufend} TP` });
-      }
-      const status = g.status || [];
-      g.status = status.map(s => ({ ...s, runden: s.runden - 1 })).filter(s => s.runden > 0 && s.typ !== 'ko');
-    });
-  };
-
-  processArr(gegner);
-  processArr(spieler);
-  processArr(npcs);
-
-  data.kampagnen[k.id].gegner = gegner;
-  data.kampagnen[k.id].spieler = spieler;
-  data.kampagnen[k.id].npcs = npcs;
+  applyRundenendeToKampagne(data.kampagnen[k.id]);
   data.kampagnen[k.id].updatedAt = new Date().toISOString();
   saveAll(data);
+  return true;
+}
+
+/**
+ * Runde beenden und weiterschalten — ein einziger Save, damit Firebase
+ * den Round-Stand nicht mit einem älteren Snapshot überschreibt.
+ */
+export function beendeRunde() {
+  const k = getCurrentKampagne();
+  if (!k) return false;
+  const data = loadAll();
+  const kamp = data.kampagnen[k.id];
+  if (!kamp) return false;
+  applyRundenendeToKampagne(kamp);
+  const cur = parseInt(kamp.aktuelleRunde, 10);
+  const next = (Number.isFinite(cur) ? cur : 1) + 1;
+  kamp.aktuelleRunde = next;
+  kamp.updatedAt = new Date().toISOString();
+  saveAll(data);
+  return next;
 }
 
 export function toggleNpcSichtbarkeit(npcId) {

@@ -2282,6 +2282,27 @@ body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-s
   border-color: rgba(188, 76, 91, 1) !important;
 }
 
+.runde-next-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#rundeAnzeige.runde-just-advanced,
+#rundeAnzeigeStatus.runde-just-advanced {
+  color: var(--accent);
+  animation: runde-advance-flash 0.9s ease-out;
+}
+
+.runde-next-btn.runde-just-advanced {
+  animation: runde-advance-flash 0.9s ease-out;
+}
+
+@keyframes runde-advance-flash {
+  0% { filter: brightness(1); }
+  20% { filter: brightness(1.45); }
+  100% { filter: brightness(1); }
+}
+
 .runde-prev-btn,
 .runde-reset-btn {
   padding: 6px 10px !important;
