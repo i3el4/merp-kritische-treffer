@@ -8,7 +8,7 @@ import { calculateAttack, lookupCritEntry, mapCritName, adjustWeaponFontSizes, r
 import { playCritAudio, tryStartBgAudio } from './audio.js';
 import { chip } from './dom.js';
 import { applySchaden, applySchadenCharakter, getGegnerById, getSpielerById, getNpcById, getAktuelleRunde, getCharakterById, hasExtractedStatus } from './campaigns.js';
-import { refreshKampftracker } from './kampftracker.js';
+import { refreshKampftracker, markAppliedHits } from './kampftracker.js';
 import { parseCritText } from './critParser.js';
 import { setCorrection, deleteCorrection, exportCorrections } from './critCorrections.js';
 
@@ -247,16 +247,39 @@ export function setupEventListeners() {
         const { zielIds: zids, applyTp: tpVal, quelle: q, beschreibung: desc, extracted: ext, vonCharakter: von } = payload;
         const ids = Array.isArray(zids) ? zids : [zids];
         let ok = true;
+        const hitEntries = [];
+        const hitNames = [];
         for (const zid of ids) {
-            if (getGegnerById(zid)) {
-                if (!applySchaden(zid, tpVal, q, desc, ext, von)) ok = false;
-            } else {
-                if (!applySchadenCharakter(zid, tpVal, q, desc, ext, von)) ok = false;
+            const asGegner = getGegnerById(zid);
+            const applied = asGegner
+                ? applySchaden(zid, tpVal, q, desc, ext, von)
+                : applySchadenCharakter(zid, tpVal, q, desc, ext, von);
+            if (!applied) {
+                ok = false;
+                continue;
             }
+            const g = getGegnerById(zid);
+            const ch = g ? null : getCharakterById(zid);
+            const ent = g || ch?.char || ch;
+            const tpNow = ent?.tp ?? 0;
+            hitEntries.push({
+                id: zid,
+                tp: tpVal,
+                status: !!(ext && hasExtractedStatus(ext)),
+                killed: tpNow <= 0,
+                name: ent?.name || ''
+            });
+            if (ent?.name) hitNames.push(ent.name);
         }
         if (ok) {
+            markAppliedHits(hitEntries);
             refreshKampftracker();
-            btn.textContent = '✓ Angewendet';
+            const nameText = hitNames.length === 1 ? hitNames[0] : (hitNames.length > 1 ? `${hitNames.length} Ziele` : '');
+            let doneLabel = '✓ Angewendet';
+            if (tpVal > 0 && nameText) doneLabel = `✓ −${tpVal} TP · ${nameText}`;
+            else if (nameText) doneLabel = `✓ Angewendet · ${nameText}`;
+            btn.textContent = doneLabel;
+            btn.classList.add('applied');
             btn.disabled = true;
             applySchadenPayloads.delete(parseInt(id, 10));
         }

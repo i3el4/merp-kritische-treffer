@@ -1,5 +1,5 @@
 /* Service Worker: Offline-Caching für MERS PWA */
-const CACHE_NAME = 'mers-v55';
+const CACHE_NAME = 'mers-v56';
 const ASSETS = [
   'index.html',
   'scripts/main.js',

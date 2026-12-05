@@ -87,6 +87,54 @@ const CHARAKTER_PANEL = '#charakterPanel';
 const ERFASSUNG_PANEL = '#erfassungPanel';
 const SIMULATOR_PANEL = '#simulatorPanel';
 
+const HIT_FLASH_MS = 2400;
+/** @type {Map<string, { tp: number, status: boolean, killed: boolean, at: number }>} */
+const recentHits = new Map();
+let hitFlashTimer = null;
+
+function pruneRecentHits(now = Date.now()) {
+  for (const [id, hit] of recentHits) {
+    if (now - hit.at > HIT_FLASH_MS) recentHits.delete(id);
+  }
+}
+
+function getRecentHit(entityId) {
+  if (!entityId) return null;
+  pruneRecentHits();
+  return recentHits.get(entityId) || null;
+}
+
+function clearHitFlashDom() {
+  document.querySelectorAll('.hit-applied, .hit-kill').forEach((el) => {
+    el.classList.remove('hit-applied', 'hit-kill');
+  });
+  document.querySelectorAll('.hit-floater').forEach((el) => el.remove());
+  document.querySelectorAll('.gegner-historie li.just-applied').forEach((el) => {
+    el.classList.remove('just-applied');
+  });
+}
+
+/** Nach „TP anwenden“: Ziel-Icons/Karten kurz aufblitzen lassen. */
+export function markAppliedHits(entries) {
+  const at = Date.now();
+  pruneRecentHits(at);
+  (entries || []).forEach((entry) => {
+    if (!entry?.id) return;
+    recentHits.set(entry.id, {
+      tp: Math.max(0, parseInt(entry.tp, 10) || 0),
+      status: !!entry.status,
+      killed: !!entry.killed,
+      at
+    });
+  });
+  if (hitFlashTimer) clearTimeout(hitFlashTimer);
+  hitFlashTimer = setTimeout(() => {
+    pruneRecentHits();
+    clearHitFlashDom();
+    hitFlashTimer = null;
+  }, HIT_FLASH_MS);
+}
+
 function initCharAddRuestungFields() {
   const form = document.getElementById('charAddForm');
   const sel = document.getElementById('charRuestungTyp');
@@ -590,14 +638,17 @@ function renderGegnerListe() {
     const card = document.createElement('div');
     const isTot = g.tp <= 0;
     card.className = 'gegner-card' + (isTot ? ' tot' : '');
+    card.dataset.id = g.id;
     const pct = g.maxTp > 0 ? Math.round((g.tp / g.maxTp) * 100) : 100;
     const historie = g.historie || [];
+    const justHit = getRecentHit(g.id);
     const historieHtml = historie.length > 0
-      ? `<details class="gegner-historie"><summary>Historie (${historie.length})</summary><ul>${historie.slice().reverse().slice(0, 10).map(h => {
+      ? `<details class="gegner-historie"${justHit ? ' open' : ''}><summary>Historie (${historie.length})</summary><ul>${historie.slice().reverse().slice(0, 10).map((h, i) => {
         const vonSuffix = h.von ? ` von ${escapeHtml(h.von.name)}` : '';
-        if (h.tp > 0) return `<li>Rd ${h.runde}: −${h.tp} TP (${h.quelle}${vonSuffix})</li>`;
-        if (h.beschreibung) return `<li>Rd ${h.runde}: ${escapeHtml(h.beschreibung)}${vonSuffix}</li>`;
-        return `<li>Rd ${h.runde}: ${h.quelle}${vonSuffix}</li>`;
+        const recentCls = justHit && i === 0 ? ' class="just-applied"' : '';
+        if (h.tp > 0) return `<li${recentCls}>Rd ${h.runde}: −${h.tp} TP (${h.quelle}${vonSuffix})</li>`;
+        if (h.beschreibung) return `<li${recentCls}>Rd ${h.runde}: ${escapeHtml(h.beschreibung)}${vonSuffix}</li>`;
+        return `<li${recentCls}>Rd ${h.runde}: ${h.quelle}${vonSuffix}</li>`;
       }).join('')}</ul></details>`
       : '';
     const status = g.status || [];
@@ -724,6 +775,7 @@ function renderGegnerListe() {
         render();
       }
     });
+    decorateHitFeedback(card, g.id);
     container.appendChild(card);
   });
 }
@@ -785,7 +837,7 @@ function createCircularNameSvg(label, uniqueId) {
   return svg;
 }
 
-function appendRoundZielVisual(btn, { iconUrl, alt, label, uniqueId }) {
+function appendRoundZielVisual(btn, { iconUrl, alt, label, uniqueId, tp, maxTp, entityId }) {
   const iconWrap = document.createElement('div');
   iconWrap.className = 'ziel-icon-wrap';
   const iconImg = document.createElement('img');
@@ -793,8 +845,32 @@ function appendRoundZielVisual(btn, { iconUrl, alt, label, uniqueId }) {
   iconImg.src = iconUrl;
   iconImg.alt = alt || '';
   iconWrap.appendChild(iconImg);
+  if (tp != null) {
+    const badge = document.createElement('span');
+    badge.className = 'ziel-tp-badge';
+    const tpVal = Math.max(0, parseInt(tp, 10) || 0);
+    const maxVal = Math.max(0, parseInt(maxTp, 10) || 0);
+    badge.textContent = String(tpVal);
+    if (tpVal <= 0) badge.classList.add('tot');
+    else if (maxVal > 0 && tpVal / maxVal <= 0.25) badge.classList.add('low');
+    iconWrap.appendChild(badge);
+  }
   btn.appendChild(iconWrap);
   btn.appendChild(createCircularNameSvg(label, uniqueId));
+  decorateHitFeedback(btn, entityId);
+}
+
+function decorateHitFeedback(el, entityId) {
+  const hit = getRecentHit(entityId);
+  if (!hit || !el) return;
+  el.classList.add('hit-applied');
+  if (hit.killed) el.classList.add('hit-kill');
+  const floater = document.createElement('span');
+  floater.className = 'hit-floater';
+  if (hit.tp > 0) floater.textContent = `−${hit.tp}`;
+  else if (hit.status) floater.textContent = 'Status';
+  else floater.textContent = 'Treffer';
+  el.appendChild(floater);
 }
 
 function renderZielAnzeige() {
@@ -825,7 +901,10 @@ function renderZielAnzeige() {
         iconUrl: getIconUrl(z.icon),
         alt: z.name,
         label: displayName,
-        uniqueId: `ziel-${z.id}`
+        uniqueId: `ziel-${z.id}`,
+        tp,
+        maxTp: z.maxTp ?? 100,
+        entityId: z.id
       });
       btn.addEventListener('click', () => {
         let ids = [...(state.selectedGegnerIds || [])];
@@ -1239,12 +1318,14 @@ function renderCharakterListe() {
     const rk = c.rk != null ? c.rk : 20;
     const db = parseInt(c.defensivBonus, 10) || 0;
     const historie = c.historie || [];
+    const justHit = getRecentHit(c.id);
     const historieHtml = historie.length > 0
-      ? `<details class="gegner-historie"><summary>Historie (${historie.length})</summary><ul>${historie.slice().reverse().slice(0, 10).map(h => {
+      ? `<details class="gegner-historie"${justHit ? ' open' : ''}><summary>Historie (${historie.length})</summary><ul>${historie.slice().reverse().slice(0, 10).map((h, i) => {
         const vonSuffix = h.von ? ` von ${escapeHtml(h.von.name)}` : '';
-        if (h.tp > 0) return `<li>Rd ${h.runde}: −${h.tp} TP (${h.quelle}${vonSuffix})</li>`;
-        if (h.beschreibung) return `<li>Rd ${h.runde}: ${escapeHtml(h.beschreibung)}${vonSuffix}</li>`;
-        return `<li>Rd ${h.runde}: ${h.quelle}${vonSuffix}</li>`;
+        const recentCls = justHit && i === 0 ? ' class="just-applied"' : '';
+        if (h.tp > 0) return `<li${recentCls}>Rd ${h.runde}: −${h.tp} TP (${h.quelle}${vonSuffix})</li>`;
+        if (h.beschreibung) return `<li${recentCls}>Rd ${h.runde}: ${escapeHtml(h.beschreibung)}${vonSuffix}</li>`;
+        return `<li${recentCls}>Rd ${h.runde}: ${h.quelle}${vonSuffix}</li>`;
       }).join('')}</ul></details>`
       : '';
     const status = c.status || [];
@@ -1347,6 +1428,7 @@ function renderCharakterListe() {
         render();
       });
     });
+    decorateHitFeedback(card, c.id);
     container.appendChild(card);
   });
 }

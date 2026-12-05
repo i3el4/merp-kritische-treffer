@@ -268,6 +268,14 @@ header > div:first-child {
   cursor: not-allowed;
 }
 
+.apply-schaden-wrap .btn-apply-schaden.applied:disabled {
+  opacity: 1;
+  cursor: default;
+  background: var(--ok);
+  color: #fff;
+  border-color: var(--ok);
+}
+
 .result.crit-prominent {
   font-size: 1.25em;
   font-weight: bold;
@@ -1471,6 +1479,7 @@ header > div:first-child {
 }
 
 .ziel-select-btn-round .ziel-icon-wrap {
+  position: relative;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -1588,6 +1597,100 @@ body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-s
 .ziel-select-btn-round.tot,
 .ziel-select-btn-round:disabled {
   cursor: not-allowed;
+}
+
+.ziel-tp-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-family: 'MonkeyIsland', Georgia, serif;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+  color: #f4efe8;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 6px #000;
+  pointer-events: none;
+}
+
+.ziel-tp-badge.low {
+  color: #ffb347;
+}
+
+.ziel-tp-badge.tot {
+  color: #ff6b4a;
+}
+
+.ziel-select-btn-round.hit-applied .ziel-icon-wrap {
+  animation: hit-icon-pulse 0.7s ease-out;
+}
+
+@keyframes hit-icon-pulse {
+  0% { transform: scale(1); filter: brightness(1); }
+  16% {
+    transform: scale(1.14);
+    filter: brightness(1.85) saturate(1.35);
+    box-shadow: 0 0 0 3px rgba(229, 91, 65, 0.95), 0 0 22px rgba(229, 91, 65, 0.7);
+  }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.hit-floater {
+  position: absolute;
+  z-index: 6;
+  font-family: 'MonkeyIsland', Georgia, serif;
+  font-weight: 700;
+  color: #ff6b4a;
+  text-shadow: 0 0 4px #1a0c08, 0 1px 2px #000, 0 0 10px rgba(229, 91, 65, 0.85);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ziel-select-btn-round > .hit-floater {
+  left: 50%;
+  top: 6px;
+  font-size: 15px;
+  animation: hit-floater-up 1.7s ease-out forwards;
+}
+
+@keyframes hit-floater-up {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.85); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
+}
+
+.gegner-card.hit-applied {
+  animation: hit-card-flash 0.9s ease-out;
+  border-color: #e55b41;
+}
+
+.gegner-card > .hit-floater {
+  right: 14px;
+  top: 8px;
+  left: auto;
+  font-size: 18px;
+  animation: hit-floater-card 1.7s ease-out forwards;
+}
+
+@keyframes hit-card-flash {
+  0% { box-shadow: none; }
+  18% {
+    box-shadow: 0 0 0 3px rgba(229, 91, 65, 0.8), 0 0 18px rgba(229, 91, 65, 0.45);
+    background-color: rgba(229, 91, 65, 0.2);
+  }
+  100% { box-shadow: none; }
+}
+
+@keyframes hit-floater-card {
+  0% { opacity: 0; transform: translateY(8px) scale(0.9); }
+  14% { opacity: 1; transform: translateY(0) scale(1.08); }
+  100% { opacity: 0; transform: translateY(-22px) scale(1); }
+}
+
+.gegner-historie li.just-applied {
+  color: #ff8a70;
+  font-weight: 700;
 }
 
 /* Legacy: alte ziel-select-btn (falls noch verwendet) */

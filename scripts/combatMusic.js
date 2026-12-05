@@ -14,10 +14,14 @@ const LS_STANDARD_MUSIK_LICHT = 'mers_standard_musik_licht';
 const LS_STANDARD_MUSIK_SCHATTEN = 'mers_standard_musik_schatten';
 
 const DUCK_MS = 280;
+/** Sprache startet: Musik schnell wegducken. */
+const DUCK_IN_MS = 100;
+/** Nach der Stimme: Musik etwas langsamer wieder hochfahren. */
+const DUCK_OUT_MS = 480;
 /** Slider 100 % = max. 60 % effektive Musik-Lautstärke. */
 const MUSIC_VOL_CAP = 0.6;
-/** Während Krit-Sprache/TTS: Musik auf diesen Anteil der Basislautstärke ducken (0.65 ≈ leise Hintergrundmusik). */
-const SPEECH_DUCK_FACTOR = 0.65;
+/** Während Krit-Sprache/TTS: Musik auf diesen Anteil — fast unhörbar unter der Stimme. */
+const SPEECH_DUCK_FACTOR = 0.08;
 /** Standard-Playlist: Wiederholungen pro Stück, bevor zum nächsten gewechselt wird. */
 const STANDARD_LOOPS_PER_TRACK = 3;
 /** Überlappender Crossfade beim Stück- oder Trackwechsel (ms). */
@@ -63,6 +67,7 @@ let audioCtx = null;
 let kampfSlot = 'a';
 let kampfGainA = null;
 let kampfGainB = null;
+let kampfMasterGain = null;
 let kampfConnectedA = false;
 let kampfConnectedB = false;
 
@@ -102,6 +107,33 @@ function isKampfAudioElement(el) {
   return !!el && (el.id === 'kampfMusikAudio' || el.id === 'kampfMusikAudioB');
 }
 
+function ensureKampfMasterGain() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  audioCtx = audioCtx || new Ctx();
+  if (!kampfMasterGain) {
+    kampfMasterGain = audioCtx.createGain();
+    kampfMasterGain.gain.value = speechDuckFactor();
+    kampfMasterGain.connect(audioCtx.destination);
+  }
+  return kampfMasterGain;
+}
+
+function speechDuckFactor() {
+  return speechHoldCount > 0 ? SPEECH_DUCK_FACTOR : 1;
+}
+
+function setKampfMasterDuck(factor, durationMs) {
+  const master = ensureKampfMasterGain();
+  if (!master || !audioCtx) return;
+  const clamped = Math.max(0, Math.min(1, factor));
+  const t0 = audioCtx.currentTime;
+  const dur = Math.max(0.04, (durationMs || 0) / 1000);
+  master.gain.cancelScheduledValues(t0);
+  master.gain.setValueAtTime(master.gain.value, t0);
+  master.gain.linearRampToValueAtTime(clamped, t0 + dur);
+}
+
 function initKampfGainForSlot(el, slot) {
   const connected = slot === 'a' ? kampfConnectedA : kampfConnectedB;
   if (connected) return true;
@@ -109,10 +141,11 @@ function initKampfGainForSlot(el, slot) {
   if (!el || !Ctx) return false;
   try {
     audioCtx = audioCtx || new Ctx();
+    const master = ensureKampfMasterGain();
     const src = audioCtx.createMediaElementSource(el);
     const gain = audioCtx.createGain();
     src.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(master || audioCtx.destination);
     if (slot === 'a') {
       kampfGainA = gain;
       kampfConnectedA = true;
@@ -237,12 +270,13 @@ export function scaleMusicVolume(sliderNorm = readUserMusicVol()) {
   return Math.max(0, Math.min(MUSIC_VOL_CAP, sliderNorm * MUSIC_VOL_CAP));
 }
 
+/** Slot-/Element-Lautstärke ohne Sprach-Ducking (Ducking liegt auf dem Master-Gain). */
+function computeUnduckedVolume() {
+  return scaleMusicVolume(readUserMusicVol());
+}
+
 function computeTargetVolume() {
-  const base = scaleMusicVolume(readUserMusicVol());
-  if (speechHoldCount > 0) {
-    return base * SPEECH_DUCK_FACTOR;
-  }
-  return base;
+  return computeUnduckedVolume() * speechDuckFactor();
 }
 
 function nearestVolumeStep(value) {
@@ -267,8 +301,41 @@ function buildVolumeSelect(selectEl) {
   ).join('');
 }
 
+function rampBgAudioTo(vol, durationMs) {
+  const bg = getBgAudio();
+  if (!bg?.src) return;
+  if (fadeTimer) {
+    clearInterval(fadeTimer);
+    fadeTimer = null;
+  }
+  const end = Math.max(0, Math.min(1, vol));
+  if (!durationMs || durationMs < 20) {
+    bg.volume = end;
+    return;
+  }
+  const start = bg.volume;
+  const t0 = performance.now();
+  fadeTimer = setInterval(() => {
+    const t = Math.min(1, (performance.now() - t0) / durationMs);
+    bg.volume = start + (end - start) * t;
+    if (t >= 1) {
+      clearInterval(fadeTimer);
+      fadeTimer = null;
+    }
+  }, 16);
+}
+
 function applySpeechDucking() {
-  applyVolumeRamp({ immediate: true });
+  const ducking = speechHoldCount > 0;
+  const dur = ducking ? DUCK_IN_MS : DUCK_OUT_MS;
+  initKampfGainChain();
+  resumeKampfAudioContext();
+  if (ensureKampfMasterGain()) {
+    setKampfMasterDuck(speechDuckFactor(), dur);
+  } else if (state.kampfModus) {
+    setKampfOutputVolume(computeTargetVolume());
+  }
+  rampBgAudioTo(computeTargetVolume(), dur);
 }
 
 /** Während Krit-Sprache/TTS: Musik leiser (nicht pausieren). */
@@ -284,31 +351,33 @@ export function combatMusicNotifySpeechOrSfxEnd() {
 }
 
 function applyVolumeRamp({ immediate = false } = {}) {
-  const targets = getMusicVolumeTargets();
-  targetEffectiveVol = computeTargetVolume();
+  const unducked = computeUnduckedVolume();
+  targetEffectiveVol = unducked * speechDuckFactor();
   const kampf = getKampfAudio();
-  if (kampf && state.kampfModus && kampf.src && !targets.includes(kampf)) {
-    targets.push(kampf);
+  if (kampf && state.kampfModus && kampf.src) {
+    setKampfOutputVolume(unducked);
   }
-  if (!targets.length) return;
-  if (fadeTimer) clearInterval(fadeTimer);
-  fadeTimer = null;
+  const bgTargets = [];
+  const bg = getBgAudio();
+  if (bg && bg.src && !bg.paused) bgTargets.push(bg);
+  if (fadeTimer) {
+    clearInterval(fadeTimer);
+    fadeTimer = null;
+  }
+  if (!bgTargets.length) return;
+  const end = targetEffectiveVol;
   if (immediate) {
-    targets.forEach((el) => {
-      if (isKampfAudioElement(el)) setKampfOutputVolume(targetEffectiveVol);
-      else el.volume = targetEffectiveVol;
+    bgTargets.forEach((el) => {
+      el.volume = end;
     });
     return;
   }
-  const starts = targets.map((el) => el.volume);
-  const end = targetEffectiveVol;
+  const starts = bgTargets.map((el) => el.volume);
   const t0 = performance.now();
   fadeTimer = setInterval(() => {
     const t = Math.min(1, (performance.now() - t0) / DUCK_MS);
-    targets.forEach((el, i) => {
-      const v = starts[i] + (end - starts[i]) * t;
-      if (isKampfAudioElement(el)) setKampfOutputVolume(v);
-      else el.volume = v;
+    bgTargets.forEach((el, i) => {
+      el.volume = starts[i] + (end - starts[i]) * t;
     });
     if (t >= 1) {
       clearInterval(fadeTimer);
@@ -319,13 +388,14 @@ function applyVolumeRamp({ immediate = false } = {}) {
 
 /** Lautstärke-Slider: Kampf- und Tabellen-Musik. */
 export function applyMusicVolumeFromSlider() {
-  const vol = computeTargetVolume();
+  const unducked = computeUnduckedVolume();
+  const ducked = unducked * speechDuckFactor();
   const norm = readMusicVolumeNorm();
   localStorage.setItem(LS_MUSIK_VOL, String(norm));
   const kampf = getKampfAudio();
   const bg = getBgAudio();
-  if (kampf && state.kampfModus) setKampfOutputVolume(vol);
-  if (bg?.src) bg.volume = vol;
+  if (kampf && state.kampfModus) setKampfOutputVolume(unducked);
+  if (bg?.src) bg.volume = ducked;
   applyVolumeRamp({ immediate: true });
   updateVolumeLabels();
 }
@@ -619,7 +689,7 @@ function overlapCrossfadeStandardTrack(file) {
   const inGain = getInactiveKampfGain();
   if (!outEl || !inEl || !outGain || !inGain || !audioCtx) return;
 
-  const targetVol = computeTargetVolume();
+  const targetVol = computeUnduckedVolume();
   inEl.src = fullUrl(file);
   inEl.loop = false;
   inEl.currentTime = 0;
@@ -661,7 +731,7 @@ function startStandardTrackWithFadeIn(file) {
   if (activeGain) activeGain.gain.value = 0;
   else el.volume = 0;
   el.play().catch(() => {});
-  rampGainNode(activeGain, computeTargetVolume(), STANDARD_CROSSFADE_MS);
+  rampGainNode(activeGain, computeUnduckedVolume(), STANDARD_CROSSFADE_MS);
 }
 
 function scheduleStandardTransition() {
@@ -798,7 +868,7 @@ export function syncCombatMusic() {
       el.loop = true;
       initKampfGainChain();
       resumeKampfAudioContext();
-      setKampfOutputVolume(computeTargetVolume());
+      setKampfOutputVolume(computeUnduckedVolume());
       el.play().catch(() => {});
     }
     applyVolumeRamp();
