@@ -248,7 +248,6 @@ export function setupEventListeners() {
         const ids = Array.isArray(zids) ? zids : [zids];
         let ok = true;
         const hitEntries = [];
-        const hitNames = [];
         for (const zid of ids) {
             const asGegner = getGegnerById(zid);
             const applied = asGegner
@@ -269,19 +268,11 @@ export function setupEventListeners() {
                 killed: tpNow <= 0,
                 name: ent?.name || ''
             });
-            if (ent?.name) hitNames.push(ent.name);
         }
         if (ok) {
             markAppliedHits(hitEntries);
             refreshKampftracker();
-            const nameText = hitNames.length === 1 ? hitNames[0] : (hitNames.length > 1 ? `${hitNames.length} Ziele` : '');
-            let doneLabel = '✓ Angewendet';
-            if (tpVal > 0 && nameText) doneLabel = `✓ −${tpVal} TP · ${nameText}`;
-            else if (nameText) doneLabel = `✓ Angewendet · ${nameText}`;
-            btn.textContent = doneLabel;
-            btn.classList.add('applied');
-            btn.disabled = true;
-            applySchadenPayloads.delete(parseInt(id, 10));
+            resetApp();
         }
     });
 
@@ -565,39 +556,67 @@ function calculatePatzer() {
 /**
  * Setzt die App-Oberfläche zurück.
  */
+function resetResultBox(outId) {
+    const result = $(`${outId} .result`);
+    if (result) {
+        result.textContent = 'Noch kein Ergebnis.';
+        result.classList.add('muted');
+        result.classList.remove('crit-prominent');
+    }
+}
+
 function resetApp() {
-    $('#attack').value = '';
-    $('#critRoll').value = '';
-    $('#sideRoll').value = '';
-    $('#sideType').value = '';
-    $('#critOut .result').textContent = 'Noch kein Ergebnis.';
-    $('#attackOut .result').textContent = 'Noch kein Ergebnis.';
-    $('#sideOut .result').textContent = 'Noch kein Ergebnis.';
-    $('#critKpi').innerHTML = '';
-    $('#attackKpi').innerHTML = '';
-    $('#sideKpi').innerHTML = '';
-    $('#critType').value = '';
-    $('#critCat').value = '';
+    const attackEl = $('#attack');
+    if (attackEl) attackEl.value = '';
+    const critRollEl = $('#critRoll');
+    if (critRollEl) critRollEl.value = '';
+    const sideRollEl = $('#sideRoll');
+    if (sideRollEl) sideRollEl.value = '';
+    const sideTypeEl = $('#sideType');
+    if (sideTypeEl) sideTypeEl.value = '';
+    const sideCatEl = $('#sideCat');
+    if (sideCatEl) sideCatEl.value = '';
+    const critTypeEl = $('#critType');
+    if (critTypeEl) critTypeEl.value = '';
+    const critCatEl = $('#critCat');
+    if (critCatEl) critCatEl.value = '';
+    const patzerRollEl = $('#patzerRoll');
+    if (patzerRollEl) patzerRollEl.value = '';
+
+    resetResultBox('#attackOut');
+    resetResultBox('#critOut');
+    resetResultBox('#sideOut');
+    resetResultBox('#patzerOut');
+    const attackKpi = $('#attackKpi');
+    if (attackKpi) attackKpi.innerHTML = '';
+    const critKpi = $('#critKpi');
+    if (critKpi) critKpi.innerHTML = '';
+    const sideKpi = $('#sideKpi');
+    if (sideKpi) sideKpi.innerHTML = '';
+    const patzerKpi = $('#patzerKpi');
+    if (patzerKpi) patzerKpi.innerHTML = '';
+
     state.autoCrit = { typ: '', kat: '', tMinus50: false };
     state.lastAttackTp = 0;
     state.lastCritTp = 0;
     state.lastCritVisual = '';
+    state.lastCritTts = '';
     state.lastCritParsed = null;
-    $('#critOut .result').classList.remove('crit-prominent');
-    $('#sideOut .result').classList.remove('crit-prominent');
-    $('#critEditRow')?.style.setProperty('display', 'none');
-    $('#sideEditRow')?.style.setProperty('display', 'none');
     state.lastCritContext = null;
-    $('#attackApplyWrap').innerHTML = '';
-    $('#critApplyWrap').innerHTML = '';
-    $('#sideApplyWrap').innerHTML = '';
-    $('#patzerApplyWrap').innerHTML = '';
-    $('#patzerKpi').innerHTML = '';
-    $('#patzerOut .result').textContent = 'Noch kein Ergebnis.';
-    $('#patzerOut .result').classList.remove('crit-prominent');
     state.lastPatzerResult = null;
     state.lastPatzerTp = 0;
     state.lastPatzerParsed = null;
+    $('#critEditRow')?.style.setProperty('display', 'none');
+    $('#sideEditRow')?.style.setProperty('display', 'none');
+    const attackApply = $('#attackApplyWrap');
+    if (attackApply) attackApply.innerHTML = '';
+    const critApply = $('#critApplyWrap');
+    if (critApply) critApply.innerHTML = '';
+    const sideApply = $('#sideApplyWrap');
+    if (sideApply) sideApply.innerHTML = '';
+    const patzerApply = $('#patzerApplyWrap');
+    if (patzerApply) patzerApply.innerHTML = '';
+    applySchadenPayloads.clear();
 }
 
 
