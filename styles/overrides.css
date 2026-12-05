@@ -85,6 +85,11 @@ header > div:first-child {
   transform: scale(1.02);
 }
 
+.role-buttons .btn:active,
+.role-buttons .btn.is-pressed {
+  transform: scale(0.98);
+}
+
 .role-hint {
   font-size: 0.85em;
   color: var(--muted) !important;
@@ -149,9 +154,17 @@ header > div:first-child {
   z-index: 1;
 }
 
-.app-tabs .tab:hover:not(.active) {
+@media (hover: hover) and (pointer: fine) {
+  .app-tabs .tab:hover:not(.active) {
+    color: var(--text);
+    background: rgba(92, 77, 68, 0.45);
+  }
+}
+
+.app-tabs .tab:active:not(.active),
+.app-tabs .tab.is-pressed:not(.active) {
   color: var(--text);
-  background: rgba(92, 77, 68, 0.45);
+  background: rgba(92, 77, 68, 0.55);
 }
 
 .app-tabs .tab.active {
@@ -443,6 +456,8 @@ header > div:first-child {
   background-position: center 28%;
   /* Weiße/helle Hintergründe von Icons werden mit Button-Farbe ersetzt (transparenter Effekt) */
   background-blend-mode: darken;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Nicht ausgewählte Waffen-Buttons: weniger ausgegraut, Icons besser erkennbar */
@@ -450,10 +465,17 @@ header > div:first-child {
   background-color: rgba(110, 95, 85, 0.75);
 }
 
-/* Hover-Effekt für Waffen-Buttons */
-.weapon-grid button:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
+@media (hover: hover) and (pointer: fine) {
+  .weapon-grid button:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+}
+
+.weapon-grid button:active,
+.weapon-grid button.is-pressed {
+  transform: scale(0.96);
+  filter: brightness(0.92);
 }
 
 /* Aktiver Zustand für Waffen-Buttons */
@@ -1474,8 +1496,10 @@ header > div:first-child {
   position: relative;
   overflow: visible;
   color: var(--text);
-  transition: transform 0.2s ease;
+  transition: transform 0.12s ease;
   background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .ziel-select-btn-round .ziel-icon-wrap {
@@ -1515,25 +1539,34 @@ body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-s
     inset 0 0 12px rgba(255, 248, 220, 0.12);
 }
 
-.ziel-select-btn-round:hover:not(.tot):not(:disabled) {
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .ziel-select-btn-round:hover:not(.tot):not(:disabled) {
+    transform: translateY(-2px);
+  }
 }
 
-body[data-angriffsmodus="charakter"] .ziel-group[data-group-type="gegner"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap,
-body[data-angriffsmodus="monster"] .ziel-group[data-group-type="verbuendete"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap {
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.35),
-    0 4px 14px rgba(0, 0, 0, 0.55),
-    0 10px 24px rgba(0, 0, 0, 0.38),
-    inset 0 2px 10px rgba(0, 0, 0, 0.48);
+.ziel-select-btn-round:active:not(.tot):not(:disabled),
+.ziel-select-btn-round.is-pressed:not(.tot):not(:disabled) {
+  transform: scale(0.96);
 }
 
-body[data-angriffsmodus="charakter"] .ziel-group[data-group-type="verbuendete"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap,
-body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap {
-  box-shadow:
-    0 0 14px rgba(212, 175, 55, 0.5),
-    0 0 26px rgba(255, 230, 160, 0.28),
-    inset 0 0 14px rgba(255, 248, 220, 0.18);
+@media (hover: hover) and (pointer: fine) {
+  body[data-angriffsmodus="charakter"] .ziel-group[data-group-type="gegner"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap,
+  body[data-angriffsmodus="monster"] .ziel-group[data-group-type="verbuendete"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap {
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.35),
+      0 4px 14px rgba(0, 0, 0, 0.55),
+      0 10px 24px rgba(0, 0, 0, 0.38),
+      inset 0 2px 10px rgba(0, 0, 0, 0.48);
+  }
+
+  body[data-angriffsmodus="charakter"] .ziel-group[data-group-type="verbuendete"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap,
+  body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-select-btn-round:hover:not(.tot):not(:disabled) .ziel-icon-wrap {
+    box-shadow:
+      0 0 14px rgba(212, 175, 55, 0.5),
+      0 0 26px rgba(255, 230, 160, 0.28),
+      inset 0 0 14px rgba(255, 248, 220, 0.18);
+  }
 }
 
 body[data-angriffsmodus="charakter"] .ziel-group[data-group-type="gegner"] .ziel-select-btn-round.active .ziel-icon-wrap,
@@ -1741,7 +1774,15 @@ body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-s
   transition: border-color 0.2s, background 0.2s;
 }
 
-.icon-picker-btn:hover {
+@media (hover: hover) and (pointer: fine) {
+  .icon-picker-btn:hover {
+    border-color: var(--accent);
+  }
+}
+
+.icon-picker-btn:active,
+.icon-picker-btn.is-pressed {
+  transform: scale(0.94);
   border-color: var(--accent);
 }
 
@@ -1970,8 +2011,15 @@ body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-s
   transition: transform 0.15s ease;
 }
 
-.charakter-chip:hover {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .charakter-chip:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.charakter-chip:active,
+.charakter-chip.is-pressed {
+  transform: scale(0.97);
 }
 
 .charakter-chip .char-remove {
@@ -2187,8 +2235,16 @@ body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-s
   color: var(--text);
 }
 
-.gegner-ziel-chip:hover {
-  background: rgba(229, 91, 65, 0.4);
+@media (hover: hover) and (pointer: fine) {
+  .gegner-ziel-chip:hover {
+    background: rgba(229, 91, 65, 0.4);
+  }
+}
+
+.gegner-ziel-chip:active,
+.gegner-ziel-chip.is-pressed {
+  transform: scale(0.96);
+  background: rgba(229, 91, 65, 0.45);
 }
 
 .gegner-ziel-chip.tot {
@@ -2277,9 +2333,17 @@ body[data-angriffsmodus="monster"] .ziel-group[data-group-type="gegner"] .ziel-s
   color: #fff !important;
 }
 
-.runde-next-btn:hover {
-  background-color: rgba(188, 76, 91, 1) !important;
-  border-color: rgba(188, 76, 91, 1) !important;
+@media (hover: hover) and (pointer: fine) {
+  .runde-next-btn:hover {
+    background-color: rgba(188, 76, 91, 1) !important;
+    border-color: rgba(188, 76, 91, 1) !important;
+  }
+}
+
+.runde-next-btn:active:not(:disabled),
+.runde-next-btn.is-pressed:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  filter: brightness(0.9);
 }
 
 .runde-next-btn:disabled {

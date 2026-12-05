@@ -3,7 +3,7 @@
 
 import { loadData } from './data.js';
 import { setupEventListeners } from './events.js';
-import { initPWA } from './pwa.js';
+import { initPWA, initPressFeedback } from './pwa.js';
 import { getRole, setRole, ROLES, getCharakter, setCharakter } from './role.js';
 import { initKampftracker, initSpieler, initCharakterwahl, refreshKampftracker, getIconUrl } from './kampftracker.js';
 import { getCurrentKampagneId, getKampagnenListe, getCharaktere, switchKampagne } from './campaigns.js';
@@ -363,6 +363,7 @@ async function initFirebaseIfConfigured() {
 }
 
 window.addEventListener('load', async () => {
+  initPressFeedback();
   await initFirebaseIfConfigured();
 
   initRoleSelection();

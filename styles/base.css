@@ -249,6 +249,13 @@ input[type=text] {
   flex-wrap: wrap;
 }
 
+button,
+.btn,
+.tab {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .btn {
   font-family: 'MonkeyIsland', Georgia, serif;
   font-size: 10px;
@@ -260,6 +267,19 @@ input[type=text] {
   font-weight: 600;
   cursor: pointer;
   appearance: none;
+  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.btn:active:not(:disabled),
+.btn.is-pressed:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  filter: brightness(0.9);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled):not(:active):not(.is-pressed) {
+    filter: brightness(1.08);
+  }
 }
 
 .btn.primary {
