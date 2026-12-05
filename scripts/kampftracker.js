@@ -2013,11 +2013,9 @@ function render() {
   syncCombatMusic();
 
   const isSpieler = getRole() !== ROLES.SPIELLEITER;
-  if (isSpieler) {
-    document.querySelectorAll(`${ERFASSUNG_PANEL} .spielleiter-only, ${CHARAKTER_PANEL} .spielleiter-only`).forEach((el) => {
-      el.hidden = true;
-    });
-  }
+  document.querySelectorAll(`${ERFASSUNG_PANEL} .spielleiter-only, ${CHARAKTER_PANEL} .spielleiter-only`).forEach((el) => {
+    el.hidden = isSpieler;
+  });
   document.querySelectorAll('.spieler-charakter-view').forEach(el => {
     el.hidden = !isSpieler;
   });

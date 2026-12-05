@@ -263,6 +263,7 @@ export function setupEventListeners() {
     });
 
     // Event-Listener für Waffen-Labels (Lautstärke: initCombatMusic)
+    let weaponLabelFitTimer;
     const scheduleWeaponLabelFit = () => {
         if ($('#simulatorPanel')?.classList.contains('hidden')) return;
         clearTimeout(weaponLabelFitTimer);
